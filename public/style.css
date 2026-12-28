@@ -1,0 +1,37 @@
+:root { --bg:#f4f6f4; --card:#fff; --ink:#1b2420; --sub:#5b6861; --line:#d5ddd8; --main:#0b6b4a; --on:#fff; --soft:#e2f0ea; --bad:#b3261e; color-scheme:light dark }
+@media (prefers-color-scheme:dark) { :root { --bg:#121715; --card:#1b2220; --ink:#e8eeeb; --sub:#9daaa3; --line:#35403b; --main:#5cc79c; --on:#0b1a14; --soft:#21382f; --bad:#ff9b92 } }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif }
+header, main, footer { max-width:1080px; margin:auto; padding:12px 16px }
+h1 { font-size:1.15rem; margin:4px 0 } h2 { font-size:1.05rem; margin:0 0 12px }
+section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; min-width:0 }
+.work { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start }
+@media (max-width:760px) { .work { grid-template-columns:minmax(0,1fr) } section { padding:12px } }
+.pick, .chips, .row, .tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.races { margin-top:12px }
+button, input, select { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; min-height:42px; padding:6px 12px }
+button { cursor:pointer }
+button[aria-pressed=true], #quick button { background:var(--main); border-color:var(--main); color:var(--on) }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid var(--main); outline-offset:1px }
+.plain { width:100%; margin-top:12px }
+.races button small { display:block; font-size:.72rem; opacity:.8; line-height:1 }
+#quick { margin:14px 0 } #quick label { font-size:.85rem; color:var(--sub) }
+#text { flex:1; min-width:0 } #stake { width:92px }
+.error { color:var(--bad); font-size:.88rem; margin:4px 0 0 } .error:empty, .status:empty { display:none }
+.status { color:var(--sub); font-size:.88rem; margin:10px 0 0 } .status.bad { color:var(--bad) }
+table { width:100%; border-collapse:collapse }
+th { font-size:.82rem; color:var(--sub); font-weight:600 } th, td { padding:4px; border-bottom:1px solid var(--line) }
+#grid .name { text-align:left; width:99%; overflow-wrap:anywhere } #grid td, #grid th { text-align:center; white-space:nowrap }
+#grid td.name { white-space:normal }
+#grid td button { width:42px; padding:0 } #grid th button { min-height:32px; padding:0 8px; font-size:.82rem }
+#grid .scratched { color:var(--sub); text-decoration:line-through }
+.no { display:inline-block; min-width:26px; font-weight:700; font-variant-numeric:tabular-nums }
+.summary { display:grid; grid-template-columns:repeat(4,auto); gap:4px 12px; margin-bottom:14px }
+@media (max-width:420px) { .summary { grid-template-columns:repeat(2,auto) } }
+.summary div { font-size:.78rem; color:var(--sub) } .summary b { display:block; font-size:1.15rem; color:var(--ink); font-variant-numeric:tabular-nums }
+#list { margin-top:10px; font-variant-numeric:tabular-nums } #list th, #list td { text-align:right; padding:8px 6px } #list th:first-child, #list td:first-child { text-align:left; font-weight:600 }
+#list tr.best { background:var(--soft) }
+footer { color:var(--sub); font-size:.82rem } footer a { color:var(--main) }
+@media (max-width:420px) { #grid td.name { font-size:.84rem; letter-spacing:-.02em } #grid .no { min-width:22px } #grid td { padding:4px 2px } }

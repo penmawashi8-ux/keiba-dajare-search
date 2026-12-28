@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地方競馬 フォーメーションオッズ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>地方競馬 フォーメーションオッズ</h1></header>
+<main>
+  <section aria-label="レース選択">
+    <div class="pick">
+      <label>開催日 <input type="date" id="date"></label>
+      <div id="venues" class="chips" role="group" aria-label="競馬場"></div>
+    </div>
+    <div id="races" class="chips races" role="group" aria-label="レース"></div>
+    <p id="race-status" class="status" role="status"></p>
+  </section>
+
+  <div id="work" class="work" hidden>
+    <section aria-label="買い目入力">
+      <h2 id="race-title"></h2>
+      <div id="types" class="chips" role="group" aria-label="券種"></div>
+      <form id="quick">
+        <label for="text">まとめて入力</label>
+        <div class="row"><input id="text" autocomplete="off" enterkeyhint="done"><button>反映</button></div>
+        <p id="text-error" class="error" role="alert"></p>
+      </form>
+      <table id="grid"><thead></thead><tbody></tbody></table>
+      <button type="button" id="clear" class="plain">選択をすべて外す</button>
+    </section>
+
+    <section aria-label="オッズ一覧" class="result">
+      <div id="summary" class="summary"></div>
+      <div class="tools">
+        <label>1点 <input type="number" id="stake" min="100" step="100" value="100" inputmode="numeric"> 円</label>
+        <label>並び順 <select id="sort"><option value="asc">オッズが低い順</option><option value="desc">オッズが高い順</option><option value="num">馬番順</option></select></label>
+        <button type="button" id="reload">オッズ更新</button>
+      </div>
+      <p id="odds-status" class="status" role="status"></p>
+      <table id="list"><thead><tr><th>買い目</th><th>オッズ</th><th>払戻</th></tr></thead><tbody></tbody></table>
+      <button type="button" id="more" class="plain" hidden></button>
+    </section>
+  </div>
+</main>
+<footer>オッズは<a href="https://nar.netkeiba.com/" rel="noopener">netkeiba</a>から取得した時点のものです。投票前に、購入するサイトで最新のオッズを確認してください。</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
