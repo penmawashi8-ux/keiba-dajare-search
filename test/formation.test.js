@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocate, BET_TYPES, expandFormation, neededAxes, parseFormation, syntheticOdds } from '../public/formation.js';
+import { allocate, BET_TYPES, expandFormation, MARK_UNITS, markLines, neededAxes, parseFormation, syntheticOdds } from '../public/formation.js';
 
 const runners = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -62,4 +62,24 @@ test('資金配分: 点数と予算が大きくても速い', () => {
   const start = performance.now();
   assert.equal(allocate(odds, 1000000).reduce((x, y) => x + y), 1000000);
   assert.ok(performance.now() - start < 1000);
+});
+test('マークカード: 塗る数字と単位', () => {
+  assert.deepEqual(markLines(1500), [{ unit: '百円', numbers: [10, 5], amount: 1500 }]);
+  assert.deepEqual(markLines(700), [{ unit: '百円', numbers: [5, 2], amount: 700 }]);
+  assert.deepEqual(markLines(8000), [{ unit: '千円', numbers: [5, 3], amount: 8000 }]);
+  assert.deepEqual(markLines(7600).map((l) => l.amount), [7000, 600]);
+  assert.deepEqual(markLines(0), []);
+  assert.deepEqual(markLines(150), []);
+});
+test('マークカード: どの金額でも塗った合計が購入額と一致', () => {
+  const value = Object.fromEntries(MARK_UNITS);
+  for (let amount = 100; amount <= 2000000; amount += 100) {
+    let sum = 0;
+    for (const l of markLines(amount)) {
+      const line = l.numbers.reduce((a, b) => a + b, 0) * value[l.unit];
+      if (line !== l.amount || new Set(l.numbers).size !== l.numbers.length) assert.fail(`${amount}`);
+      sum += line;
+    }
+    if (sum !== amount) assert.fail(`${amount}: ${sum}`);
+  }
 });

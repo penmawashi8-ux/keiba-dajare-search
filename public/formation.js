@@ -111,3 +111,23 @@ export function allocate(odds, budget) {
   }
   return result.map((u) => u * 100);
 }
+
+/** マークカードの金額欄にある数字。複数塗ると合計になる（全部で75） */
+export const MARK_NUMBERS = [30, 20, 10, 5, 4, 3, 2, 1];
+export const MARK_UNITS = [['万円', 10000], ['千円', 1000], ['百円', 100]];
+
+/** 金額をマークカードの行に分ける。1行に単位は1つなので、表せない金額は複数行になる */
+export function markLines(amount) {
+  if (!(amount >= 100) || amount % 100) return [];
+  for (const [unit, value] of [...MARK_UNITS].reverse()) {
+    if (amount % value === 0 && amount / value <= 75) {
+      let rest = amount / value;
+      const numbers = MARK_NUMBERS.filter((n) => n <= rest && ((rest -= n), true));
+      return [{ unit, numbers, amount }];
+    }
+  }
+  // 1行に収まらないので、大きい単位で塗れる分を1行にして残りを続ける
+  const [, value] = MARK_UNITS.find(([, v]) => amount >= v);
+  const head = Math.min(75, Math.floor(amount / value)) * value;
+  return [...markLines(head), ...markLines(amount - head)];
+}

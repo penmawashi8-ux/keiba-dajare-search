@@ -40,3 +40,14 @@ footer { color:var(--sub); font-size:.82rem } footer a { color:var(--main) }
 .multi input { width:22px; height:22px; min-height:0; flex:none; accent-color:var(--main) } .multi b { font-size:1rem }
 #budget { width:112px } #list td.loss { color:var(--bad) }
 @media (max-width:420px) { #list th, #list td { padding:8px 3px; font-size:.92rem } }
+.views { margin-top:12px }
+.card { border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:12px } .card h3 { margin:0; font-size:1rem }
+.card .head { margin:2px 0 0; font-size:.88rem } .card ol { list-style:none; margin:0; padding:0 }
+.card li { border-top:1px solid var(--line); margin-top:10px; padding-top:8px } .card li p { margin:0 0 6px } .how { display:block; font-size:.88rem }
+.marks { display:flex; flex-wrap:wrap; gap:6px 8px } .mk small { display:block; font-size:.68rem; color:var(--sub); text-align:center }
+.mk > div { display:grid; gap:1px } .horses { flex:1 1 28%; min-width:0 } .horses > div { grid-template-columns:repeat(9,minmax(0,1fr)) }
+.money > div { grid-template-columns:repeat(4,24px) } .unit > div { grid-template-columns:repeat(3,38px) }
+.money { margin-left:auto }
+.mk span { font-size:.62rem; line-height:18px; text-align:center; color:var(--sub); border-radius:3px } .money span, .unit span { font-size:.75rem; line-height:20px }
+.mk span.on { background:var(--ink); color:var(--card); font-weight:700 }
+@media (max-width:480px) { .card { padding:8px 6px } .marks { gap:6px } .horses span { font-size:.53rem; letter-spacing:-.06em } }

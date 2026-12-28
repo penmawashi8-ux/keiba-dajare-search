@@ -1,8 +1,8 @@
-import { allocate, BET_TYPES, expandFormation, parseFormation, neededAxes, oddsValue, syntheticOdds } from './formation.js';
+import { allocate, BET_TYPES, MARK_NUMBERS, MARK_UNITS, expandFormation, markLines, parseFormation, neededAxes, oddsValue, syntheticOdds } from './formation.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 200;
-const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', multi: false, cols: [], odds: {}, loaded: new Map(), shown: PAGE };
+const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', multi: false, view: 'list', cols: [], odds: {}, loaded: new Map(), shown: PAGE };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const yen = (n) => `${Math.floor(n).toLocaleString('ja-JP')}円`;
 const fmt = (o) => (o == null ? '—' : o === 0 ? '票なし' : Array.isArray(o) ? o.map((v) => v.toFixed(1)).join('–') : o.toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
@@ -186,8 +186,46 @@ function renderResult() {
     el('td', { className: complete && r.pay < total ? 'loss' : '', textContent: r.pay == null ? '—' : yen(r.pay) + (Array.isArray(r.odds) ? '〜' : '') })));
   if (!body.length) body.push(el('tr', {}, el('td', { colSpan: 4, textContent: '各着の馬を選ぶと、ここに買い目ごとのオッズが並びます。' })));
   $('list').tBodies[0].replaceChildren(...body);
+  const isList = state.view === 'list';
+  $('views').replaceChildren(...[['list', 'オッズ一覧'], ['cards', 'マークカード']].map(([view, label]) =>
+    chip(label, state.view === view, () => { state.view = view; state.shown = PAGE; renderResult(); })));
+  $('list').hidden = !isList; $('cards').hidden = isList;
+  if (!isList) return renderCards(rows);
+  $('cards').replaceChildren();
   $('more').hidden = rows.length <= state.shown;
   $('more').textContent = `残り${rows.length - state.shown}点を表示`;
+}
+
+const LINES_PER_CARD = 4;
+/** 購入額のある買い目を、1枚4点の標準的なマークカードの形で表示する */
+function renderCards(rows) {
+  const lines = rows.filter((r) => r.buy).flatMap((r) => markLines(r.buy).map((l) => ({ ...l, key: r.key })));
+  const cards = [];
+  for (let i = 0; i < lines.length; i += LINES_PER_CARD) cards.push(lines.slice(i, i + LINES_PER_CARD));
+  const shown = cards.slice(0, state.shown === PAGE ? 10 : Infinity);
+  const { size, ordered, label } = bet();
+  const mark = (text, on) => el('span', { className: on ? 'on' : '', textContent: text });
+  const group = (title, className, items) => el('div', { className: `mk ${className}` }, el('small', { textContent: title }), el('div', {}, ...items));
+  const line = (l, i) => {
+    const horses = l.key.split('-').map(Number);
+    const marks = el('div', { className: 'marks' },
+      ...Array.from({ length: size }, (_, c) => group(ordered ? `${c + 1}着` : `${c + 1}頭目`, 'horses',
+        Array.from({ length: 18 }, (_, n) => mark(n + 1, horses[c] === n + 1)))),
+      group('金額', 'money', MARK_NUMBERS.map((n) => mark(n, l.numbers.includes(n)))),
+      group('単位', 'unit', MARK_UNITS.map(([u]) => mark(u, u === l.unit))));
+    marks.setAttribute('aria-hidden', 'true');
+    return el('li', {}, el('p', {}, el('b', { textContent: `${i + 1}. ${l.key}` }), ` ${yen(l.amount)}`,
+      el('span', { className: 'how', textContent: `金額 ${l.numbers.join(' と ')} ／ 単位 ${l.unit}` })), marks);
+  };
+  const venue = state.venues.find((v) => v.races.includes(state.race))?.name ?? '';
+  const help = !lines.length ? '買い目と購入額が決まると、ここに塗り方が出ます。'
+    : `全部で${lines.length}行・${cards.length}枚です。1枚4点の標準的なカードの形で示しています。競馬場によって欄の並びや1枚の点数が違うことがあるので、実際のカードに合わせて塗ってください。`;
+  $('cards').replaceChildren(el('p', { className: 'status', textContent: help }), ...shown.map((c, i) => el('article', { className: 'card' },
+    el('h3', { textContent: `${i + 1}枚目` }),
+    el('p', { className: 'head', textContent: `場名 ${venue} ／ レース ${state.race.no} ／ 式別 ${label}` }),
+    el('ol', {}, ...c.map(line)))));
+  $('more').hidden = shown.length === cards.length;
+  $('more').textContent = `残り${cards.length - shown.length}枚を表示`;
 }
 
 $('quick').onsubmit = (e) => {
