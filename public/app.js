@@ -2,7 +2,7 @@ import { BET_TYPES, expandFormation, parseFormation, neededAxes, oddsValue, synt
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 200;
-const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', cols: [], odds: {}, loaded: new Map(), shown: PAGE };
+const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', multi: false, cols: [], odds: {}, loaded: new Map(), shown: PAGE };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const yen = (n) => `${Math.floor(n).toLocaleString('ja-JP')}円`;
 const fmt = (o) => (o == null ? '—' : o === 0 ? '票なし' : Array.isArray(o) ? o.map((v) => v.toFixed(1)).join('–') : o.toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
@@ -70,7 +70,7 @@ let timer;
 function queueOdds() { clearTimeout(timer); timer = setTimeout(loadOdds, 300); }
 async function loadOdds() {
   const seq = raceSeq;
-  const todo = neededAxes(columns(), bet()).filter((a) => !state.loaded.has(a));
+  const todo = neededAxes(columns(), bet(), state.multi).filter((a) => !state.loaded.has(a));
   if (!todo.length) return oddsStatus();
   todo.forEach((a) => state.loaded.set(a, { loading: true }));
   oddsStatus();
@@ -93,7 +93,7 @@ async function loadOdds() {
   if (bet().size === 2) { todo.length = 0; await one(0); } else await Promise.all([worker(), worker(), worker()]);
 }
 function oddsStatus() {
-  const need = neededAxes(columns(), bet()).map((a) => state.loaded.get(a) ?? { loading: true });
+  const need = neededAxes(columns(), bet(), state.multi).map((a) => state.loaded.get(a) ?? { loading: true });
   $('reload').disabled = !need.length || need.some((x) => x.loading);
   if (!need.length) return status('odds-status', '');
   if (need.some((x) => x.loading)) return status('odds-status', 'オッズを読み込み中…');
@@ -106,8 +106,10 @@ function oddsStatus() {
 
 function renderInput() {
   const { size, ordered } = bet();
-  const names = Array.from({ length: size }, (_, i) => (ordered ? `${i + 1}着` : `${i + 1}頭目`));
+  const names = Array.from({ length: size }, (_, i) => (ordered && !state.multi ? `${i + 1}着` : `${i + 1}頭目`));
   $('types').replaceChildren(...Object.entries(BET_TYPES).map(([k, t]) => chip(t.label, k === state.type, () => changeType(k))));
+  $('multi-row').hidden = !ordered;
+  $('multi').checked = state.multi;
   $('text').placeholder = size === 3 ? '例: 1,2-3,4-全' : '例: 1,2-3,4';
   const allOn = (c) => runners().length > 0 && runners().every((n) => c.has(n));
   $('grid').tHead.replaceChildren(el('tr', {}, el('th', { className: 'name', textContent: '馬' }), ...names.map((n, i) => {
@@ -143,7 +145,7 @@ function changeType(type) {
 
 function renderResult() {
   oddsStatus();
-  const keys = expandFormation(columns(), bet().ordered);
+  const keys = expandFormation(columns(), bet().ordered, state.multi);
   const rows = keys.map((key) => { const odds = state.odds[key] ?? null; return { key, odds, v: oddsValue(odds) }; });
   const sort = $('sort').value;
   const byNum = (a, b) => { const x = a.key.split('-'), y = b.key.split('-'); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
@@ -171,6 +173,7 @@ $('quick').onsubmit = (e) => {
   try { state.cols = parseFormation($('text').value, bet().size, runners()).map((c) => new Set(c)); touched(); }
   catch (err) { $('text-error').textContent = err.message; }
 };
+$('multi').onchange = () => { state.multi = $('multi').checked; touched(); };
 $('clear').onclick = () => { resetCols(); $('text').value = ''; touched(); };
 $('reload').onclick = () => { clearOdds(); renderResult(); loadOdds(); };
 $('stake').oninput = $('sort').onchange = renderResult;

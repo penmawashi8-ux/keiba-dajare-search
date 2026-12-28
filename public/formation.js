@@ -13,12 +13,19 @@ export function comboKey(horses, ordered) {
   return (ordered ? horses : [...horses].sort((a, b) => a - b)).join('-');
 }
 
-/** 各着の候補 [[1,2],[3,4],...] を、同じ馬の重複と同一買い目を除いて展開する */
-export function expandFormation(columns, ordered) {
+const permute = (list) => (list.length < 2 ? [list]
+  : list.flatMap((x, i) => permute(list.filter((_, j) => j !== i)).map((rest) => [x, ...rest])));
+
+/**
+ * 各着の候補 [[1,2],[3,4],...] を、同じ馬の重複と同一買い目を除いて展開する。
+ * multi: 着順をすべて入れ替えた買い目も含める（着順を区別する券種のみ）
+ */
+export function expandFormation(columns, ordered, multi = false) {
   let rows = [[]];
   for (const col of columns) {
     rows = rows.flatMap((r) => col.filter((h) => !r.includes(h)).map((h) => [...r, h]));
   }
+  if (ordered && multi) rows = rows.flatMap(permute);
   return [...new Set(rows.map((r) => comboKey(r, ordered)))];
 }
 
@@ -67,10 +74,11 @@ export const oddsValue = (o) => (Array.isArray(o) ? o[0] : o) || null;
  * 3連複はどの買い目も各列の馬を1頭ずつ含むため、いちばん頭数の少ない列だけで足りる。
  * 2頭の券種は1回で全部取れるので [0]。
  */
-export function neededAxes(columns, { size, ordered }) {
-  if (!expandFormation(columns, ordered).length) return [];
+export function neededAxes(columns, { size, ordered }, multi = false) {
+  const keys = expandFormation(columns, ordered, multi);
+  if (!keys.length) return [];
   if (size === 2) return [0];
-  return ordered ? columns[0] : columns.reduce((a, b) => (b.length < a.length ? b : a));
+  return ordered ? [...new Set(keys.map((k) => Number(k.split('-')[0])))].sort((a, b) => a - b) : columns.reduce((a, b) => (b.length < a.length ? b : a));
 }
 
 /** 合成オッズ。オッズのない買い目が1つでもあれば計算しない */

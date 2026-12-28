@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { expandFormation, parseFormation, syntheticOdds } from '../public/formation.js';
+import { BET_TYPES, expandFormation, neededAxes, parseFormation, syntheticOdds } from '../public/formation.js';
 
 const runners = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -27,4 +27,16 @@ test('テキスト入力', () => {
 test('合成オッズ', () => {
   assert.equal(syntheticOdds([4, 4]), 2);
   assert.equal(syntheticOdds([4, null]), null);
+});
+test('マルチ: 軸1頭・軸2頭・馬単の点数', () => {
+  assert.equal(expandFormation([[5], [1, 2, 3, 4], [1, 2, 3, 4]], true, true).length, 36);
+  assert.equal(expandFormation([[5], [6], [1, 2, 3]], true, true).length, 18);
+  assert.deepEqual(expandFormation([[1], [2, 3]], true, true).sort(), ['1-2', '1-3', '2-1', '3-1']);
+  assert.equal(new Set(expandFormation([runners, runners, runners], true, true)).size, 336);
+});
+test('マルチ: 着順を区別しない券種には影響しない', () => {
+  assert.deepEqual(expandFormation([[1], [2], [3]], false, true), ['1-2-3']);
+});
+test('マルチ: 1着になりうる馬すべてのオッズが必要', () => {
+  assert.deepEqual(neededAxes([[5], [1], [2, 3]], BET_TYPES.sanrentan, true), [1, 2, 3, 5]);
 });

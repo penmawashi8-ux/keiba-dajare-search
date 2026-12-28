@@ -35,3 +35,5 @@ th { font-size:.82rem; color:var(--sub); font-weight:600 } th, td { padding:4px;
 #list tr.best { background:var(--soft) }
 footer { color:var(--sub); font-size:.82rem } footer a { color:var(--main) }
 @media (max-width:420px) { #grid td.name { font-size:.84rem; letter-spacing:-.02em } #grid .no { min-width:22px } #grid td { padding:4px 2px } }
+.multi { display:flex; align-items:center; gap:10px; margin-top:14px; min-height:42px; cursor:pointer; font-size:.88rem }
+.multi input { width:22px; height:22px; min-height:0; flex:none; accent-color:var(--main) } .multi b { font-size:1rem }
