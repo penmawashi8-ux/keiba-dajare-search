@@ -1,8 +1,9 @@
-import { allocate, BET_TYPES, MARK_NUMBERS, MARK_UNITS, expandFormation, markLines, parseFormation, neededAxes, oddsValue, syntheticOdds } from './formation.js';
+import { allocate, BET_TYPES, comboKey, MARK_NUMBERS, MARK_UNITS, expandFormation, parseFormation, neededAxes, oddsValue, syntheticOdds } from './formation.js';
+import { placeOnCard, planCards, sheetCount } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 200;
-const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', multi: false, view: 'list', cols: [], odds: {}, loaded: new Map(), shown: PAGE };
+const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', multi: false, view: 'list', merge: true, cols: [], odds: {}, loaded: new Map(), shown: PAGE };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const yen = (n) => `${Math.floor(n).toLocaleString('ja-JP')}円`;
 const fmt = (o) => (o == null ? '—' : o === 0 ? '票なし' : Array.isArray(o) ? o.map((v) => v.toFixed(1)).join('–') : o.toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
@@ -152,7 +153,12 @@ function renderResult() {
   rows.sort((a, b) => sort === 'num' ? byNum(a, b)
     : a.v == null || b.v == null ? (a.v == null) - (b.v == null) || byNum(a, b)
     : (sort === 'asc' ? a.v - b.v : b.v - a.v) || byNum(a, b));
-  const split = $('mode').value === 'split';
+  // 「マルチの紙用」は着順違いを同額にする配分。マルチ以外では通常の配分になる
+  const canPaper = bet().ordered && state.multi;
+  $('mode').querySelector('[value=paper]').disabled = !canPaper;
+  if ($('mode').value === 'paper' && !canPaper) $('mode').value = 'split';
+  const paper = $('mode').value === 'paper';
+  const split = paper || $('mode').value === 'split';
   $('stake-row').hidden = split; $('budget-row').hidden = !split;
   const amount = (id) => Math.max(0, Number($(id).value) || 0);
   // 票なし（オッズ0）の買い目は計算から除く。未取得が残っているうちは計算しない
@@ -162,14 +168,23 @@ function renderResult() {
   const notes = [];
   rows.forEach((r) => { r.buy = split ? null : amount('stake'); });
   if (split && complete && priced.length) {
-    const plan = allocate(priced.map((r) => r.v), amount('budget'));
-    if (plan) priced.forEach((r, i) => { r.buy = plan[i]; });
-    else notes.push(`${priced.length}点に配分するには、予算が${yen(priced.length * 100)}以上必要です。`);
+    // 同じ金額で買う単位（通常は1点、マルチの紙用は同じ馬の着順違い全部）ごとに、いちばん低いオッズを基準に配る
+    const groups = new Map();
+    for (const r of rows) {
+      const id = paper ? comboKey(r.key.split('-').map(Number), false) : r.key;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(r);
+    }
+    const units = [...groups.values()].filter((g) => g.some((r) => r.v != null));
+    const points = units[0].length;
+    const plan = allocate(units.map((g) => Math.min(...g.map((r) => r.v ?? Infinity))), amount('budget') / points);
+    if (plan) units.forEach((g, i) => g.forEach((r) => { r.buy = plan[i]; }));
+    else notes.push(`${units.length * points}点に配分するには、予算が${yen(units.length * points * 100)}以上必要です。`);
   }
   const total = rows.reduce((sum, r) => sum + (r.buy ?? 0), 0);
   priced.forEach((r) => { if (r.buy) r.pay = Math.round(r.v * r.buy); });
   const pays = priced.filter((r) => r.pay != null).map((r) => r.pay);
-  if (complete && noVotes) notes.push(split ? `票なしの${noVotes}点は配分と合成オッズから除いています。` : `合成オッズは、票なしの${noVotes}点を除いた値です。`);
+  if (complete && noVotes) notes.push(paper ? `票なしの${noVotes}点は合成オッズから除いています（マルチの紙では一緒に買うことがあります）。` : split ? `票なしの${noVotes}点は配分と合成オッズから除いています。` : `合成オッズは、票なしの${noVotes}点を除いた値です。`);
   if (complete && pays.some((p) => p < total)) notes.push('赤い払戻は、購入金額を下回る買い目（トリガミ）です。');
   status('note', notes.join(' '));
   // ワイドは複数的中があるため合成オッズの対象外
@@ -196,36 +211,63 @@ function renderResult() {
   $('more').textContent = `残り${rows.length - state.shown}点を表示`;
 }
 
-const LINES_PER_CARD = 4;
-/** 購入額のある買い目を、1枚4点の標準的なマークカードの形で表示する */
+const CARD_TYPE = { sanrentan: '3連単', sanrenpuku: '3連複', umatan: '馬連単', umaren: '普馬複', wide: 'ワイド' };
+const mark = (text, on) => el('span', { className: on ? 'on' : '', textContent: text });
+const group = (title, className, items) => el('div', { className: `mk ${className}` }, el('small', { textContent: title }), el('div', {}, ...items));
+const horseMarks = (title, picked) => group(title, 'horses', Array.from({ length: 16 }, (_, n) => mark(n + 1, picked.includes(n + 1))));
+const moneyMarks = (m) => [group('金額', 'money', MARK_NUMBERS.map((n) => mark(n, m.numbers.includes(n)))),
+  group('単位', 'unit', MARK_UNITS.map(([u]) => mark(u, u === m.unit)))];
+const moneyText = (m) => `金額 ${m.numbers.join(' と ')} ／ 単位 ${m.unit}`;
+function marks(...groups) {
+  const box = el('div', { className: 'marks' }, ...groups);
+  box.setAttribute('aria-hidden', 'true');
+  return box;
+}
+
+/** 購入額のある買い目を、地方競馬専用投票カードの塗り方で表示する */
 function renderCards(rows) {
-  const lines = rows.filter((r) => r.buy).flatMap((r) => markLines(r.buy).map((l) => ({ ...l, key: r.key })));
-  const cards = [];
-  for (let i = 0; i < lines.length; i += LINES_PER_CARD) cards.push(lines.slice(i, i + LINES_PER_CARD));
+  const { size, ordered } = bet();
+  const cards = planCards(rows, bet(), columns(), state.merge);
   const shown = cards.slice(0, state.shown === PAGE ? 10 : Infinity);
-  const { size, ordered, label } = bet();
-  const mark = (text, on) => el('span', { className: on ? 'on' : '', textContent: text });
-  const group = (title, className, items) => el('div', { className: `mk ${className}` }, el('small', { textContent: title }), el('div', {}, ...items));
-  const line = (l, i) => {
-    const horses = l.key.split('-').map(Number);
-    const marks = el('div', { className: 'marks' },
-      ...Array.from({ length: size }, (_, c) => group(ordered ? `${c + 1}着` : `${c + 1}頭目`, 'horses',
-        Array.from({ length: 18 }, (_, n) => mark(n + 1, horses[c] === n + 1)))),
-      group('金額', 'money', MARK_NUMBERS.map((n) => mark(n, l.numbers.includes(n)))),
-      group('単位', 'unit', MARK_UNITS.map(([u]) => mark(u, u === l.unit))));
-    marks.setAttribute('aria-hidden', 'true');
-    return el('li', {}, el('p', {}, el('b', { textContent: `${i + 1}. ${l.key}` }), ` ${yen(l.amount)}`,
-      el('span', { className: 'how', textContent: `金額 ${l.numbers.join(' と ')} ／ 単位 ${l.unit}` })), marks);
+  const col = (i) => (ordered ? `${i + 1}着` : `${i + 1}頭目`);
+  const place = placeOnCard(state.venues.find((v) => v.races.includes(state.race))?.name ?? '');
+  let sheet = 0;
+  const view = (c) => {
+    if (!c.back) sheet++;
+    const type = CARD_TYPE[state.type];
+    const cost = c.mark && el('span', { className: 'how', textContent: `${c.points}点 × ${yen(c.mark.amount)} ＝ ${yen(c.points * c.mark.amount)}` });
+    let paper, side, kind = type, body;
+    if (c.kind === 'basic') {
+      paper = '水色'; side = c.back ? '裏面' : '表面';
+      body = el('ol', {}, ...c.lines.map((l) => {
+        const h = l.key.split('-').map(Number);
+        return el('li', {}, el('p', {}, el('b', { textContent: l.key }), ` ${yen(l.mark.amount)}`, el('span', { className: 'how', textContent: moneyText(l.mark) })),
+          marks(...h.map((n, i) => horseMarks(col(i), [n])), ...moneyMarks(l.mark)));
+      }));
+    } else if (c.kind === 'multi') {
+      paper = '緑'; side = '連単ながし面';
+      if (size === 3) kind = `3連単 軸${c.axes.length}頭`;
+      body = el('div', { className: 'one' }, el('p', {}, el('b', { textContent: `軸 ${c.axes.join('・')} ／ 相手 ${c.partners.join('・')} ／ マルチ` }), cost,
+        el('span', { className: 'how', textContent: moneyText(c.mark) })),
+      marks(...c.axes.map((n, i) => horseMarks(`軸（${i + 1}着の欄）`, [n])), horseMarks('相手', c.partners), ...moneyMarks(c.mark), group('マルチ', 'unit flag', [mark('マルチ', true)])));
+    } else {
+      paper = '紫'; side = 'フォーメーション面';
+      body = el('div', { className: 'one' }, el('p', {}, el('b', { textContent: c.columns.map((x) => x.join(',')).join(' － ') }), cost,
+        el('span', { className: 'how', textContent: moneyText(c.mark) })),
+      marks(...c.columns.map((x, i) => horseMarks(col(i), x)), ...moneyMarks(c.mark)));
+    }
+    return el('article', { className: `card k-${c.kind}` }, el('h3', { textContent: `${sheet}枚目 ${paper}のカード・${side}` }),
+      el('p', { className: 'head', textContent: `場名 ${place} ／ レース ${state.race.no} ／ 式別 ${kind}` }), body);
   };
-  const venue = state.venues.find((v) => v.races.includes(state.race))?.name ?? '';
-  const help = !lines.length ? '買い目と購入額が決まると、ここに塗り方が出ます。'
-    : `全部で${lines.length}行・${cards.length}枚です。1枚4点の標準的なカードの形で示しています。競馬場によって欄の並びや1枚の点数が違うことがあるので、実際のカードに合わせて塗ってください。`;
-  $('cards').replaceChildren(el('p', { className: 'status', textContent: help }), ...shown.map((c, i) => el('article', { className: 'card' },
-    el('h3', { textContent: `${i + 1}枚目` }),
-    el('p', { className: 'head', textContent: `場名 ${venue} ／ レース ${state.race.no} ／ 式別 ${label}` }),
-    el('ol', {}, ...c.map(line)))));
-  $('more').hidden = shown.length === cards.length;
-  $('more').textContent = `残り${cards.length - shown.length}枚を表示`;
+  const merge = el('input', { type: 'checkbox', checked: state.merge, onchange: (e) => { state.merge = e.target.checked; state.shown = PAGE; renderResult(); } });
+  const badStake = rows.some((r) => r.buy && r.buy % 100);
+  const help = badStake ? '購入額は100円単位で入力してください。'
+    : !cards.length ? '買い目と購入額が決まると、ここに塗り方が出ます。'
+      : `全部で${sheetCount(cards)}枚です。地方競馬専用投票カードの塗り方です。前日に買うときは「前日」も塗ってください。`;
+  $('cards').replaceChildren(el('label', { className: 'multi' }, merge, el('span', { textContent: '同じ金額の買い目を、緑（マルチ）や紫（フォーメーション）の1枚にまとめる' })),
+    el('p', { className: `status${badStake ? ' bad' : ''}`, textContent: help }), ...(badStake ? [] : shown.map(view)));
+  $('more').hidden = badStake || shown.length === cards.length;
+  $('more').textContent = `残り${cards.length - shown.length}面を表示`;
 }
 
 $('quick').onsubmit = (e) => {

@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cardKeys, planCards, sheetCount } from '../public/cards.js';
+import { BET_TYPES, expandFormation } from '../public/formation.js';
+
+const tan3 = BET_TYPES.sanrentan;
+const rowsOf = (cols, bet, multi, buy) => expandFormation(cols, bet.ordered, multi).map((key, i) => ({ key, buy: typeof buy === 'function' ? buy(key, i) : buy }));
+/** カードを買い目ごとの金額に戻す */
+function total(cards, bet) {
+  const sum = {};
+  for (const c of cards) {
+    for (const [key, m] of c.kind === 'basic' ? c.lines.map((l) => [l.key, l.mark]) : cardKeys(c, bet).map((k) => [k, c.mark])) sum[key] = (sum[key] ?? 0) + m.amount;
+  }
+  return sum;
+}
+const same = (rows, cards, bet) => assert.deepEqual(total(cards, bet), Object.fromEntries(rows.filter((r) => r.buy).map((r) => [r.key, r.buy])));
+
+test('軸1頭マルチは緑1枚', () => {
+  const cols = [[5], [3, 9, 10], [3, 9, 10]];
+  const rows = rowsOf(cols, tan3, true, 100);
+  const cards = planCards(rows, tan3, cols, true);
+  assert.equal(cards.length, 1);
+  assert.deepEqual([cards[0].axes, cards[0].partners, cards[0].points], [[5], [3, 9, 10], 18]);
+  same(rows, cards, tan3);
+});
+test('軸2頭マルチは緑1枚、全馬なら紫1枚', () => {
+  const cols = [[5], [6], [1, 2, 3]];
+  const cards = planCards(rowsOf(cols, tan3, true, 100), tan3, cols, true);
+  assert.deepEqual([cards.length, cards[0].axes, cards[0].partners], [1, [5, 6], [1, 2, 3]]);
+  const box = [[1, 2, 3, 4], [1, 2, 3, 4], [1, 2, 3, 4]];
+  assert.deepEqual(planCards(rowsOf(box, tan3, true, 100), tan3, box, true).map((c) => c.kind), ['formation']);
+});
+test('馬単マルチ・3連複フォーメーション', () => {
+  const cols = [[2], [1, 3, 4]];
+  const cards = planCards(rowsOf(cols, BET_TYPES.umatan, true, 200), BET_TYPES.umatan, cols, true);
+  assert.deepEqual([cards.length, cards[0].kind, cards[0].points], [1, 'multi', 6]);
+  const fuku = [[1, 2], [3, 4], [5, 6]];
+  assert.equal(planCards(rowsOf(fuku, BET_TYPES.sanrenpuku, false, 100), BET_TYPES.sanrenpuku, fuku, true)[0].kind, 'formation');
+});
+test('まとめない指定では1点ずつ。水色は表裏8点で1枚', () => {
+  const cols = [[5], [3, 9, 10], [3, 9, 10]];
+  const cards = planCards(rowsOf(cols, tan3, true, 100), tan3, cols, false);
+  assert.equal(cards.length, 5);
+  assert.equal(sheetCount(cards), 3);
+});
+test('どんな買い方でもカードの合計が購入額と一致する', () => {
+  let seed = 1;
+  const rand = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const pick = () => Array.from({ length: 8 }, (_, i) => i + 1).filter(() => rand(3) === 0);
+  for (let i = 0; i < 400; i++) {
+    const bet = Object.values(BET_TYPES)[rand(5)];
+    const cols = Array.from({ length: bet.size }, pick);
+    const multi = rand(2) === 1;
+    const kinds = [100, (k) => 100 * (k.split('-').reduce((a, b) => a + Number(b), 0) % 3), () => 100 * rand(90), 7600];
+    const rows = rowsOf(cols, bet, multi, kinds[rand(4)]);
+    same(rows, planCards(rows, bet, cols, rand(4) > 0), bet);
+  }
+});
+test('頭数が多くても速い', () => {
+  const all = Array.from({ length: 16 }, (_, i) => i + 1);
+  const cols = [[1, 2], [3, 4, 5], all];
+  const rows = rowsOf(cols, tan3, true, 100);
+  const start = performance.now();
+  same(rows, planCards(rows, tan3, cols, true), tan3);
+  assert.ok(performance.now() - start < 1000);
+});

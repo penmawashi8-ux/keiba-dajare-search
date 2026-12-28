@@ -45,9 +45,11 @@ footer { color:var(--sub); font-size:.82rem } footer a { color:var(--main) }
 .card .head { margin:2px 0 0; font-size:.88rem } .card ol { list-style:none; margin:0; padding:0 }
 .card li { border-top:1px solid var(--line); margin-top:10px; padding-top:8px } .card li p { margin:0 0 6px } .how { display:block; font-size:.88rem }
 .marks { display:flex; flex-wrap:wrap; gap:6px 8px } .mk small { display:block; font-size:.68rem; color:var(--sub); text-align:center }
-.mk > div { display:grid; gap:1px } .horses { flex:1 1 28%; min-width:0 } .horses > div { grid-template-columns:repeat(9,minmax(0,1fr)) }
+.mk > div { display:grid; gap:1px } .horses { flex:1 1 28%; min-width:0 } .horses > div { grid-template-columns:repeat(8,minmax(0,1fr)) }
 .money > div { grid-template-columns:repeat(4,24px) } .unit > div { grid-template-columns:repeat(3,38px) }
 .money { margin-left:auto }
 .mk span { font-size:.62rem; line-height:18px; text-align:center; color:var(--sub); border-radius:3px } .money span, .unit span { font-size:.75rem; line-height:20px }
 .mk span.on { background:var(--ink); color:var(--card); font-weight:700 }
-@media (max-width:480px) { .card { padding:8px 6px } .marks { gap:6px } .horses span { font-size:.53rem; letter-spacing:-.06em } }
+@media (max-width:480px) { .card { padding:8px 6px } .marks { gap:6px } .horses span { font-size:.58rem; letter-spacing:-.05em } }
+.card { border-top-width:5px } .card.k-basic { border-top-color:#5bb5d6 } .card.k-multi { border-top-color:#4c9a4f } .card.k-formation { border-top-color:#8a5bb8 }
+.one { border-top:1px solid var(--line); margin-top:8px; padding-top:8px } .one p { margin:0 0 6px } .flag > div { grid-template-columns:44px } .tools label { max-width:100% } #mode { max-width:260px }
