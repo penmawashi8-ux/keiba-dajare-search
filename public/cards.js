@@ -98,9 +98,10 @@ function bestFormation(keys, { size, ordered }) {
 }
 
 /** 同じ金額の買い目を、緑・紫のカードで買える組に分ける（2点以上まとまるものだけ） */
-function mergeRows(rows, bet, columns) {
+function mergeRows(rows, bet, formations) {
   const { size, ordered } = bet;
   const merged = [];
+  if (size === 1) return merged; // 単勝・複勝は水色のカードだけ
   const byAmount = new Map();
   for (const r of rows) {
     if (!byAmount.has(r.buy)) byAmount.set(r.buy, new Set());
@@ -114,10 +115,9 @@ function mergeRows(rows, bet, columns) {
       return covered;
     };
     // 入力したフォーメーションそのままで買えるなら、それを優先する
-    const whole = expandFormation(columns, ordered);
-    if (keys.size > 1 && whole.length === keys.size && whole.every((k) => keys.has(k))) {
-      use({ kind: 'formation', columns });
-      continue;
+    for (const columns of formations) {
+      const whole = expandFormation(columns, ordered);
+      if (whole.length > 1 && whole.every((k) => keys.has(k))) use({ kind: 'formation', columns });
     }
     if (ordered) {
       const count = new Map();
@@ -148,17 +148,27 @@ function layOut(rows, merged) {
 }
 
 /**
- * rows: [{ key, buy }] → 記入するカードの一覧。どのまとめ方でも買い目と金額は rows と完全に一致する。
+ * rows: [{ key, buy }]（1つの券種）, formations: 入力したフォーメーションの一覧 → 記入するカードの一覧。どのまとめ方でも買い目と金額は rows と完全に一致する。
  * max: 2点からまとめる / few: 紙の枚数が最も少ない / none: 1点ずつ
  */
-export function planCards(rows, bet, columns) {
+export function planCards(rows, bet, formations = []) {
   const list = rows.filter((r) => r.buy);
-  const merged = mergeRows(list, bet, columns);
+  const merged = mergeRows(list, bet, formations);
   const max = layOut(list, merged);
   const few = [...new Set(merged.map((m) => m.keys.length + 1))].sort((a, b) => a - b)
     .map((min) => layOut(list, merged.filter((m) => m.keys.length >= min)))
-    .reduce((a, b) => (sheetCount(b) < sheetCount(a) ? b : a), max);
+    .reduce((a, b) => (sideCost(b) < sideCost(a) ? b : a), max);
   return { max, few, none: layOut(list, []) };
+}
+
+/** 使う紙を面の数で表したもの。緑・紫は片面しか使えないので2面分 */
+const sideCost = (cards) => cards.reduce((sum, c) => sum + (c.kind === 'basic' ? 1 : 2), 0);
+
+/** 券種ごとのカードを1つに並べる。水色は表と裏で券種が違ってもよいので、面を詰める */
+export function joinCards(lists) {
+  const all = lists.flat();
+  return [...all.filter((c) => c.kind !== 'basic'),
+    ...all.filter((c) => c.kind === 'basic').map((c, i) => ({ ...c, back: i % 2 === 1 }))];
 }
 
 /** 紙の枚数（水色のカードは表裏で1枚） */

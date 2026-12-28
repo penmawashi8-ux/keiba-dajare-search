@@ -1,12 +1,14 @@
 // 買い目の展開と集計（ブラウザ・Node 共用）
 
-/** ordered: 着順を区別するか / size: 選ぶ頭数 */
+/** ordered: 着順を区別するか / size: 選ぶ頭数 / overlap: 同じ券種で複数の買い目が同時に当たるか */
 export const BET_TYPES = {
   sanrentan: { label: '3連単', size: 3, ordered: true },
   sanrenpuku: { label: '3連複', size: 3, ordered: false },
   umatan: { label: '馬単', size: 2, ordered: true },
   umaren: { label: '馬複', size: 2, ordered: false },
-  wide: { label: 'ワイド', size: 2, ordered: false },
+  wide: { label: 'ワイド', size: 2, ordered: false, overlap: true },
+  tansho: { label: '単勝', size: 1, ordered: false },
+  fukusho: { label: '複勝', size: 1, ordered: false, overlap: true },
 };
 
 export function comboKey(horses, ordered) {
@@ -42,7 +44,7 @@ export function parseFormation(text, size, runners) {
     .trim();
   const parts = s.split('-');
   if (parts.length !== size) {
-    throw new Error(`「-」で区切って${size}つ入力してください（例: ${size === 3 ? '1,2-3,4-全' : '1,2-3,4'}）`);
+    throw new Error(size === 1 ? '馬番を「,」で区切って入力してください（例: 1,3,5）' : `「-」で区切って${size}つ入力してください（例: ${size === 3 ? '1,2-3,4-全' : '1,2-3,4'}）`);
   }
   return parts.map((part) => {
     const set = new Set();
@@ -72,12 +74,12 @@ export const oddsValue = (o) => (Array.isArray(o) ? o[0] : o) || null;
 /**
  * 3連単・3連複のオッズは軸馬ごとに分かれているので、読み込みが必要な軸馬を返す。
  * 3連複はどの買い目も各列の馬を1頭ずつ含むため、いちばん頭数の少ない列だけで足りる。
- * 2頭の券種は1回で全部取れるので [0]。
+ * 2頭以下の券種は1回で全部取れるので [0]。
  */
 export function neededAxes(columns, { size, ordered }, multi = false) {
   const keys = expandFormation(columns, ordered, multi);
   if (!keys.length) return [];
-  if (size === 2) return [0];
+  if (size <= 2) return [0];
   return ordered ? [...new Set(keys.map((k) => Number(k.split('-')[0])))].sort((a, b) => a - b) : columns.reduce((a, b) => (b.length < a.length ? b : a));
 }
 
@@ -89,13 +91,14 @@ export function syntheticOdds(values) {
 
 /**
  * どれが当たっても払戻がなるべく同じになるよう、予算を100円単位で配る（最低払戻が最大になる配り方）。
+ * weights[i] は i 番目を100円分買うのに必要な点数（マルチの紙なら6点など）。
  * 全買い目に100円ずつも買えない予算なら null。
  */
-export function allocate(odds, budget) {
+export function allocate(odds, budget, weights = odds.map(() => 1)) {
   const units = Math.floor(budget / 100);
-  if (!odds.length || units < odds.length) return null;
+  if (!odds.length || units < weights.reduce((a, b) => a + b, 0)) return null;
   const plan = (level) => odds.map((o) => Math.max(1, Math.ceil(level / o - 1e-9)));
-  const total = (list) => list.reduce((a, b) => a + b, 0);
+  const total = (list) => list.reduce((a, b, i) => a + b * weights[i], 0);
   // 予算内に収まる払戻の水準を二分探索し、余りは払戻の低い買い目から足す
   let low = 0;
   let high = units * Math.max(...odds);
@@ -104,10 +107,12 @@ export function allocate(odds, budget) {
     if (total(plan(mid)) <= units) low = mid; else high = mid;
   }
   const result = plan(low);
-  for (let rest = units - total(result); rest > 0; rest--) {
+  for (let rest = units - total(result); rest > 0;) {
     let min = 0;
     for (let i = 1; i < odds.length; i++) if (result[i] * odds[i] < result[min] * odds[min]) min = i;
+    if (weights[min] > rest) break;
     result[min]++;
+    rest -= weights[min];
   }
   return result.map((u) => u * 100);
 }

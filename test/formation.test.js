@@ -83,3 +83,15 @@ test('マークカード: どの金額でも塗った合計が購入額と一致
     if (sum !== amount) assert.fail(`${amount}: ${sum}`);
   }
 });
+test('単勝・複勝の入力', () => {
+  assert.deepEqual(expandFormation(parseFormation('1,3', 1, runners), false), ['1', '3']);
+  assert.deepEqual(neededAxes([[1, 3]], BET_TYPES.tansho), [0]);
+});
+test('資金配分: まとめ買いの点数を考慮し、予算を超えない', () => {
+  assert.deepEqual(allocate([10, 60], 1200, [6, 1]), [100, 100]);
+  assert.equal(allocate([10, 20], 600, [6, 1]), null);
+  for (let budget = 700; budget < 9000; budget += 100) {
+    const [a, b] = allocate([10, 20], budget, [6, 1]);
+    assert.ok(a * 6 + b <= budget && a >= 100 && b >= 100);
+  }
+});

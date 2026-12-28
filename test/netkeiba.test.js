@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRaceList, parseHorses, parseOdds, getOdds, getRaces } from '../lib/netkeiba.js';
+import { parseRaceList, parseHorses, parseOdds, parseTanfuku, getOdds, getRaces } from '../lib/netkeiba.js';
 import { neededAxes, BET_TYPES } from '../public/formation.js';
 
 test('レース一覧', () => {
@@ -29,4 +29,10 @@ test('必要な軸馬', () => {
   assert.deepEqual(neededAxes([[1, 2], [3], [4, 5]], BET_TYPES.sanrenpuku), [3]);
   assert.deepEqual(neededAxes([[1, 2], [3]], BET_TYPES.wide), [0]);
   assert.deepEqual(neededAxes([[1], [], [4]], BET_TYPES.sanrentan), []);
+});
+test('単勝・複勝: 大井の形・取消・予想オッズ', () => {
+  const row = (no, odds) => `<tr>\n<td class="Waku1">1</td>\n<td>${no}</td><td class="Horse_Name">ア</td><td class="Odds"><span class="Odds ">${odds}</span></td></tr>`;
+  const cancel = '<tr class="Cancel"><td class="Waku6">6</td><td class="W31">7</td><td class="Odds"></td></tr>';
+  assert.deepEqual(parseTanfuku(`<h2>単勝</h2><table>${row(1, '1,038.0')}${cancel}</table><h2>複勝</h2><table>${row(1, '2.9 - 6.2')}</table>`), { tansho: { 1: 1038 }, fukusho: { 1: [2.9, 6.2] } });
+  assert.deepEqual(parseTanfuku(`<h2>予想オッズ（単勝）</h2><table>${row(1, '1.8')}</table>`), { tansho: {}, fukusho: {} });
 });
