@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BET_TYPES, expandFormation, neededAxes, parseFormation, syntheticOdds } from '../public/formation.js';
+import { allocate, BET_TYPES, expandFormation, neededAxes, parseFormation, syntheticOdds } from '../public/formation.js';
 
 const runners = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -39,4 +39,27 @@ test('マルチ: 着順を区別しない券種には影響しない', () => {
 });
 test('マルチ: 1着になりうる馬すべてのオッズが必要', () => {
   assert.deepEqual(neededAxes([[5], [1], [2, 3]], BET_TYPES.sanrentan, true), [1, 2, 3, 5]);
+});
+test('資金配分: 払戻をそろえ、予算を使い切る', () => {
+  assert.deepEqual(allocate([3, 6], 3000), [2000, 1000]);
+  assert.deepEqual(allocate([3, 6], 3050), [2000, 1000]);
+  assert.deepEqual(allocate([5, 5, 5], 300), [100, 100, 100]);
+  assert.equal(allocate([5, 5, 5], 299), null);
+  assert.equal(allocate([], 1000), null);
+});
+test('資金配分: 最低払戻が総当たりの最善と一致', () => {
+  const odds = [2.1, 7.3, 31.8];
+  for (let units = 3; units <= 40; units++) {
+    let best = 0;
+    for (let a = 1; a < units; a++) for (let b = 1; a + b < units; b++) best = Math.max(best, Math.min(a * odds[0], b * odds[1], (units - a - b) * odds[2]));
+    const got = allocate(odds, units * 100);
+    assert.equal(got.reduce((x, y) => x + y), units * 100);
+    assert.ok(Math.abs(Math.min(...got.map((g, i) => (g / 100) * odds[i])) - best) < 1e-9, `${units}`);
+  }
+});
+test('資金配分: 点数と予算が大きくても速い', () => {
+  const odds = Array.from({ length: 3360 }, (_, i) => 5 + i * 3.7);
+  const start = performance.now();
+  assert.equal(allocate(odds, 1000000).reduce((x, y) => x + y), 1000000);
+  assert.ok(performance.now() - start < 1000);
 });

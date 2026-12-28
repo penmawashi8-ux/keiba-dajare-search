@@ -1,4 +1,4 @@
-import { BET_TYPES, expandFormation, parseFormation, neededAxes, oddsValue, syntheticOdds } from './formation.js';
+import { allocate, BET_TYPES, expandFormation, parseFormation, neededAxes, oddsValue, syntheticOdds } from './formation.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 200;
@@ -152,17 +152,39 @@ function renderResult() {
   rows.sort((a, b) => sort === 'num' ? byNum(a, b)
     : a.v == null || b.v == null ? (a.v == null) - (b.v == null) || byNum(a, b)
     : (sort === 'asc' ? a.v - b.v : b.v - a.v) || byNum(a, b));
-  const stake = Math.max(0, Number($('stake').value) || 0);
-  const vals = rows.map((r) => r.v).filter((v) => v != null);
-  const syn = state.type === 'wide' ? null : syntheticOdds(rows.map((r) => r.v)); // ワイドは複数的中があるため対象外
-  const lo = vals.length ? Math.min(...vals) : null;
+  const split = $('mode').value === 'split';
+  $('stake-row').hidden = split; $('budget-row').hidden = !split;
+  const amount = (id) => Math.max(0, Number($(id).value) || 0);
+  // 票なし（オッズ0）の買い目は計算から除く。未取得が残っているうちは計算しない
+  const priced = rows.filter((r) => r.v != null);
+  const noVotes = rows.filter((r) => r.odds === 0).length;
+  const complete = rows.length > 0 && priced.length + noVotes === rows.length;
+  const notes = [];
+  rows.forEach((r) => { r.buy = split ? null : amount('stake'); });
+  if (split && complete && priced.length) {
+    const plan = allocate(priced.map((r) => r.v), amount('budget'));
+    if (plan) priced.forEach((r, i) => { r.buy = plan[i]; });
+    else notes.push(`${priced.length}点に配分するには、予算が${yen(priced.length * 100)}以上必要です。`);
+  }
+  const total = rows.reduce((sum, r) => sum + (r.buy ?? 0), 0);
+  priced.forEach((r) => { if (r.buy) r.pay = Math.round(r.v * r.buy); });
+  const pays = priced.filter((r) => r.pay != null).map((r) => r.pay);
+  if (complete && noVotes) notes.push(split ? `票なしの${noVotes}点は配分と合成オッズから除いています。` : `合成オッズは、票なしの${noVotes}点を除いた値です。`);
+  if (complete && pays.some((p) => p < total)) notes.push('赤い払戻は、購入金額を下回る買い目（トリガミ）です。');
+  status('note', notes.join(' '));
+  // ワイドは複数的中があるため合成オッズの対象外
+  const syn = complete && state.type !== 'wide' ? syntheticOdds(priced.map((r) => r.v)) : null;
+  const lo = priced.length ? Math.min(...priced.map((r) => r.v)) : null;
   const item = (label, value) => el('div', {}, label, el('b', { textContent: value }));
-  $('summary').replaceChildren(item('点数', `${rows.length}点`), item('購入金額', yen(rows.length * stake)),
-    item('最低–最高', vals.length ? `${fmt(lo)}–${fmt(Math.max(...vals))}` : '—'), item('合成オッズ', syn ? syn.toFixed(2) : '—'));
+  $('summary').replaceChildren(item('点数', `${rows.length}点`), item('購入金額', yen(total)),
+    split ? item('最低払戻', pays.length ? yen(Math.min(...pays)) : '—')
+      : item('最低–最高', priced.length ? `${fmt(lo)}–${fmt(Math.max(...priced.map((r) => r.v)))}` : '—'),
+    item('合成オッズ', syn ? syn.toFixed(2) : '—'));
   const body = rows.slice(0, state.shown).map((r) => el('tr', { className: r.v != null && r.v === lo ? 'best' : '' },
     el('td', { textContent: r.key }), el('td', { textContent: fmt(r.odds) }),
-    el('td', { textContent: r.v == null ? '—' : yen(Math.round(r.v * stake)) + (Array.isArray(r.odds) ? '〜' : '') })));
-  if (!body.length) body.push(el('tr', {}, el('td', { colSpan: 3, textContent: '各着の馬を選ぶと、ここに買い目ごとのオッズが並びます。' })));
+    el('td', { textContent: r.buy ? yen(r.buy) : '—' }),
+    el('td', { className: complete && r.pay < total ? 'loss' : '', textContent: r.pay == null ? '—' : yen(r.pay) + (Array.isArray(r.odds) ? '〜' : '') })));
+  if (!body.length) body.push(el('tr', {}, el('td', { colSpan: 4, textContent: '各着の馬を選ぶと、ここに買い目ごとのオッズが並びます。' })));
   $('list').tBodies[0].replaceChildren(...body);
   $('more').hidden = rows.length <= state.shown;
   $('more').textContent = `残り${rows.length - state.shown}点を表示`;
@@ -176,7 +198,7 @@ $('quick').onsubmit = (e) => {
 $('multi').onchange = () => { state.multi = $('multi').checked; touched(); };
 $('clear').onclick = () => { resetCols(); $('text').value = ''; touched(); };
 $('reload').onclick = () => { clearOdds(); renderResult(); loadOdds(); };
-$('stake').oninput = $('sort').onchange = renderResult;
+$('stake').oninput = $('budget').oninput = $('mode').onchange = $('sort').onchange = renderResult;
 $('more').onclick = () => { state.shown = Infinity; renderResult(); };
 $('date').onchange = loadRaces;
 $('date').value = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });

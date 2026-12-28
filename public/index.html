@@ -35,12 +35,15 @@
     <section aria-label="オッズ一覧" class="result">
       <div id="summary" class="summary"></div>
       <div class="tools">
-        <label>1点 <input type="number" id="stake" min="100" step="100" value="100" inputmode="numeric"> 円</label>
+        <label>買い方 <select id="mode"><option value="flat">均等買い</option><option value="split">資金配分</option></select></label>
+        <label id="stake-row">1点 <input type="number" id="stake" min="100" step="100" value="100" inputmode="numeric"> 円</label>
+        <label id="budget-row" hidden>予算 <input type="number" id="budget" min="100" step="100" value="10000" inputmode="numeric"> 円</label>
         <label>並び順 <select id="sort"><option value="asc">オッズが低い順</option><option value="desc">オッズが高い順</option><option value="num">馬番順</option></select></label>
         <button type="button" id="reload">オッズ更新</button>
       </div>
       <p id="odds-status" class="status" role="status"></p>
-      <table id="list"><thead><tr><th>買い目</th><th>オッズ</th><th>払戻</th></tr></thead><tbody></tbody></table>
+      <p id="note" class="status" role="status"></p>
+      <table id="list"><thead><tr><th>買い目</th><th>オッズ</th><th>購入</th><th>払戻</th></tr></thead><tbody></tbody></table>
       <button type="button" id="more" class="plain" hidden></button>
     </section>
   </div>

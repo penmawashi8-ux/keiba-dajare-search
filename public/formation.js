@@ -86,3 +86,28 @@ export function syntheticOdds(values) {
   if (!values.length || values.some((v) => !(v > 0))) return null;
   return 1 / values.reduce((sum, v) => sum + 1 / v, 0);
 }
+
+/**
+ * どれが当たっても払戻がなるべく同じになるよう、予算を100円単位で配る（最低払戻が最大になる配り方）。
+ * 全買い目に100円ずつも買えない予算なら null。
+ */
+export function allocate(odds, budget) {
+  const units = Math.floor(budget / 100);
+  if (!odds.length || units < odds.length) return null;
+  const plan = (level) => odds.map((o) => Math.max(1, Math.ceil(level / o - 1e-9)));
+  const total = (list) => list.reduce((a, b) => a + b, 0);
+  // 予算内に収まる払戻の水準を二分探索し、余りは払戻の低い買い目から足す
+  let low = 0;
+  let high = units * Math.max(...odds);
+  for (let i = 0; i < 60; i++) {
+    const mid = (low + high) / 2;
+    if (total(plan(mid)) <= units) low = mid; else high = mid;
+  }
+  const result = plan(low);
+  for (let rest = units - total(result); rest > 0; rest--) {
+    let min = 0;
+    for (let i = 1; i < odds.length; i++) if (result[i] * odds[i] < result[min] * odds[min]) min = i;
+    result[min]++;
+  }
+  return result.map((u) => u * 100);
+}
