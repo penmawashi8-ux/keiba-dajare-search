@@ -3,7 +3,7 @@ import { placeOnCard, planCards, sheetCount } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 200;
-const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', multi: false, view: 'list', merge: true, cols: [], odds: {}, loaded: new Map(), shown: PAGE };
+const state = { venues: [], venue: 0, race: null, horses: [], type: 'sanrentan', multi: false, view: 'list', merge: 'max', cols: [], odds: {}, loaded: new Map(), shown: PAGE };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const yen = (n) => `${Math.floor(n).toLocaleString('ja-JP')}円`;
 const fmt = (o) => (o == null ? '—' : o === 0 ? '票なし' : Array.isArray(o) ? o.map((v) => v.toFixed(1)).join('–') : o.toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
@@ -227,7 +227,8 @@ function marks(...groups) {
 /** 購入額のある買い目を、地方競馬専用投票カードの塗り方で表示する */
 function renderCards(rows) {
   const { size, ordered } = bet();
-  const cards = planCards(rows, bet(), columns(), state.merge);
+  const plans = planCards(rows, bet(), columns());
+  const cards = plans[state.merge];
   const shown = cards.slice(0, state.shown === PAGE ? 10 : Infinity);
   const col = (i) => (ordered ? `${i + 1}着` : `${i + 1}頭目`);
   const place = placeOnCard(state.venues.find((v) => v.races.includes(state.race))?.name ?? '');
@@ -259,12 +260,14 @@ function renderCards(rows) {
     return el('article', { className: `card k-${c.kind}` }, el('h3', { textContent: `${sheet}枚目 ${paper}のカード・${side}` }),
       el('p', { className: 'head', textContent: `場名 ${place} ／ レース ${state.race.no} ／ 式別 ${kind}` }), body);
   };
-  const merge = el('input', { type: 'checkbox', checked: state.merge, onchange: (e) => { state.merge = e.target.checked; state.shown = PAGE; renderResult(); } });
+  const merge = el('div', { className: 'chips' }, ...[['max', 'まとめる'], ['few', '枚数を少なく'], ['none', '1点ずつ']].map(([m, name]) =>
+    chip([name, el('small', { textContent: `${sheetCount(plans[m])}枚` })], state.merge === m, () => { state.merge = m; state.shown = PAGE; renderResult(); })));
+  merge.setAttribute('role', 'group'); merge.setAttribute('aria-label', '紙のまとめ方');
   const badStake = rows.some((r) => r.buy && r.buy % 100);
   const help = badStake ? '購入額は100円単位で入力してください。'
     : !cards.length ? '買い目と購入額が決まると、ここに塗り方が出ます。'
       : `全部で${sheetCount(cards)}枚です。地方競馬専用投票カードの塗り方です。前日に買うときは「前日」も塗ってください。`;
-  $('cards').replaceChildren(el('label', { className: 'multi' }, merge, el('span', { textContent: '同じ金額の買い目を、緑（マルチ）や紫（フォーメーション）の1枚にまとめる' })),
+  $('cards').replaceChildren(merge,
     el('p', { className: `status${badStake ? ' bad' : ''}`, textContent: help }), ...(badStake ? [] : shown.map(view)));
   $('more').hidden = badStake || shown.length === cards.length;
   $('more').textContent = `残り${cards.length - shown.length}面を表示`;

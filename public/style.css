@@ -17,7 +17,7 @@ button[aria-pressed=true], #quick button { background:var(--main); border-color:
 button:disabled { opacity:.5; cursor:default }
 :focus-visible { outline:3px solid var(--main); outline-offset:1px }
 .plain { width:100%; margin-top:12px }
-.races button small { display:block; font-size:.72rem; opacity:.8; line-height:1 }
+.races button small, #cards .chips small { display:block; font-size:.72rem; opacity:.8; line-height:1 }
 #quick { margin:14px 0 } #quick label { font-size:.85rem; color:var(--sub) }
 #text { flex:1; min-width:0 } #stake { width:92px }
 .error { color:var(--bad); font-size:.88rem; margin:4px 0 0 } .error:empty, .status:empty { display:none }
@@ -53,3 +53,4 @@ footer { color:var(--sub); font-size:.82rem } footer a { color:var(--main) }
 @media (max-width:480px) { .card { padding:8px 6px } .marks { gap:6px } .horses span { font-size:.58rem; letter-spacing:-.05em } }
 .card { border-top-width:5px } .card.k-basic { border-top-color:#5bb5d6 } .card.k-multi { border-top-color:#4c9a4f } .card.k-formation { border-top-color:#8a5bb8 }
 .one { border-top:1px solid var(--line); margin-top:8px; padding-top:8px } .one p { margin:0 0 6px } .flag > div { grid-template-columns:44px } .tools label { max-width:100% } #mode { max-width:260px }
+#cards .chips { margin-top:12px }
